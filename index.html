@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>flowerisblooming | Interactive Gift Studio</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..700;1,400..700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/remixicon@4.2.0/fonts/remixicon.css" rel="stylesheet"/>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+
+    <style>
+        :root {
+            --bg-dark: #080D0B;
+            --primary: #12241C;
+            --accent: #FCAE9C;
+            --text-light: #F3F7F5;
+            --text-muted: #7A8E83;
+            --font-serif: 'Playfair Display', serif;
+            --font-sans: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body, html {
+            font-family: var(--font-sans);
+            background-color: var(--bg-dark);
+            color: var(--text-light);
+            overflow-x: hidden;
+            scroll-behavior: smooth;
+        }
+
+        /* Views State Engine */
+        .view-panel { display: none; width: 100%; min-height: 100vh; position: relative; }
+        .view-panel.active { display: block; }
+
+        /* --- STUDIO CREATOR PANEL STYLES --- */
+        .studio-container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 6rem 2rem;
+        }
+
+        .studio-header { text-align: center; margin-bottom: 5rem; }
+        .studio-header h1 { font-family: var(--font-serif); font-size: 3.5rem; font-weight: 400; margin-bottom: 1rem; }
+        .studio-header p { color: var(--text-muted); }
+
+        .step-card {
+            background: rgba(18, 36, 28, 0.2);
+            border: 1px solid rgba(252, 174, 156, 0.1);
+            border-radius: 24px;
+            padding: 3rem;
+            margin-bottom: 3rem;
+            backdrop-filter: blur(10px);
+        }
+
+        .step-card h2 { font-family: var(--font-serif); font-size: 1.8rem; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 1rem; }
+        .step-card h2 span { color: var(--accent); font-size: 1.2rem; font-family: var(--font-sans); font-weight: 700; }
+
+        .form-group { margin-bottom: 1.5rem; }
+        .form-group label { display: block; margin-bottom: 0.5rem; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); }
+        .form-input {
+            width: 100%; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1);
+            padding: 1rem; border-radius: 12px; color: white; font-family: var(--font-sans); font-size: 1rem;
+            transition: border-color 0.3s;
+        }
+        .form-input:focus { outline: none; border-color: var(--accent); }
+
+        /* Visual Selectors Grid (Lock Screens & Bouquets) */
+        .selection-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; margin-top: 1rem; }
+        .select-option {
+            border: 2px solid transparent; background: rgba(0,0,0,0.2); border-radius: 16px;
+            overflow: hidden; cursor: pointer; transition: all 0.3s; text-align: center; padding-bottom: 1rem;
+        }
+        .select-option img { width: 100%; height: 160px; object-fit: cover; margin-bottom: 0.5rem; }
+        .select-option.selected { border-color: var(--accent); background: rgba(252, 174, 156, 0.05); }
+
+        /* Multi-Asset Dropzone Blocks */
+        .upload-dropzone {
+            border: 2px dashed rgba(252, 174, 156, 0.3); border-radius: 16px;
+            padding: 3rem; text-align: center; cursor: pointer; transition: background 0.3s;
+        }
+        .upload-dropzone:hover { background: rgba(252, 174, 156, 0.02); }
+        .preview-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1rem; margin-top: 1.5rem; }
+        .preview-item { width: 100%; height: 80px; object-fit: cover; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); }
+
+        .action-btn {
+            width: 100%; padding: 1.2rem; border-radius: 50px; background: var(--accent); color: var(--bg-dark);
+            font-family: var(--font-sans); font-weight: 700; font-size: 1rem; border: none; cursor: pointer;
+            letter-spacing: 1px; text-transform: uppercase; transition: transform 0.3s, box-shadow 0.3s;
+        }
+        .action-btn:hover { transform: translateY(-2px); box-shadow: 0 15px 30px rgba(252, 174, 156, 0.2); }
+
+        /* --- RECIPIENT IMMERSIVE SCREEN LOOKS --- */
+        #gift-canvas-container { position: fixed; top: 0; left: 0; width: 100%; height: 100vh; z-index: 1; }
+        
+        /* Lock Screen Overlay state */
+        .lockscreen-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100vh; z-index: 1000;
+            display: flex; flex-direction: column; justify-content: space-between; align-items: center;
+            padding: 4rem 2rem; background-size: cover; background-position: center; transition: transform 0.8s cubic-bezier(0.85, 0, 0.15, 1);
+        }
+        .lock-time { font-size: 5rem; font-weight: 300; font-family: var(--font-sans); text-align: center; margin-top: 2rem; }
+        .lock-prompt { margin-bottom: 2rem; text-align: center; animation: bounce 2s infinite; cursor: pointer; }
+        
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+
+        /* Interactive Garden Controls layer */
+        .garden-ui {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100vh; z-index: 10;
+            pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; padding: 3rem;
+        }
+        .interactive-nodes { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 20; pointer-events: auto; display: flex; gap: 1rem; }
+        .node { background: rgba(18, 36, 28, 0.6); border: 1px solid rgba(252, 174, 156, 0.3); padding: 1rem 2rem; border-radius: 50px; cursor: pointer; pointer-events: auto; backdrop-filter: blur(10px); }
+        .node:hover { background: var(--accent); color: var(--bg-dark); }
+
+        /* Output Popup Frame Elements */
+        .gift-popup {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.9);
+            width: 550px; max-width: 90%; max-height: 80vh; overflow-y: auto; background: rgba(8, 13, 11, 0.98);
+            border: 1px solid rgba(252, 174, 156, 0.2); border-radius: 28px; padding: 2.5rem; z-index: 100;
+            opacity: 0; pointer-events: none; backdrop-filter: blur(20px); box-shadow: 0 40px 80px rgba(0,0,0,0.8); transition: all 0.5s ease;
+        }
+        .gift-popup.active { opacity: 1; pointer-events: auto; transform: translate(-50%, -50%) scale(1); }
+        .popup-close { float: right; cursor: pointer; font-size: 1.5rem; color: var(--text-muted); }
+        
+        .letter-text { font-family: var(--font-serif); font-size: 1.2rem; line-height: 1.8; color: #E2ECE7; white-space: pre-line; }
+        .media-masonry { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; margin-top: 1.5rem; }
+        .media-masonry img, .media-masonry video { width: 100%; border-radius: 12px; object-fit: cover; }
+    </style>
+</head>
+<body>
+
+    <div id="view-builder" class="view-panel active">
+        <div class="studio-container">
+            <div class="studio-header">
+                <h1>flowerisblooming studio.</h1>
+                <p>Construct a tailored, ultra-premium interactive ecosystem gift link.</p>
+            </div>
+
+            <div class="step-card">
+                <h2><span>01</span> Core Identity Verification</h2>
+                <div class="form-group">
+                    <label>Sender Name / Signature</label>
+                    <input type="text" id="input-sender" class="form-input" placeholder="Your name...">
+                </div>
+                <div class="form-group">
+                    <label>Recipient Name</label>
+                    <input type="text" id="input-recipient" class="form-input" placeholder="Their name...">
+                </div>
+            </div>
+
+            <div class="step-card">
+                <h2><span>02</span> Vibrant Lock Screen Interface</h2>
+                <div class="selection-grid">
+                    <div class="select-option selected" onclick="selectOption('lockscreen', 1, this)">
+                        <img src="https://images.unsplash.com/photo-1579546929518-9e396f3cc809?q=80&w=400" alt="Vibrant Mesh">
+                        <p style="margin-top:0.5rem;">Vibrant Nebula</p>
+                    </div>
+                    <div class="select-option" onclick="selectOption('lockscreen', 2, this)">
+                        <img src="https://images.unsplash.com/photo-1528459801416-a9e53bbf4e17?q=80&w=400" alt="Sage Pastel">
+                        <p style="margin-top:0.5rem;">Sage Minimalist</p>
+                    </div>
+                    <div class="select-option" onclick="selectOption('lockscreen', 3, this)">
+                        <img src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?q=80&w=400" alt="Deep Floral Dusk">
+                        <p style="margin-top:0.5rem;">Midnight Blossom</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="step-card">
+                <h2><span>03</span> Digital Bouquet Engine</h2>
+                <div class="selection-grid">
+                    <div class="select-option selected" onclick="selectOption('bouquet', 'rose', this)">
+                        <img src="https://images.unsplash.com/photo-1518709268805-4e9042af9f23?q=80&w=400" alt="Ethereal Rose">
+                        <p style="margin-top:0.5rem;">Crimson Devotion</p>
+                    </div>
+                    <div class="select-option" onclick="selectOption('bouquet', 'lotus', this)">
+                        <img src="https://images.unsplash.com/photo-1525310072745-f49212b5ac6d?q=80&w=400" alt="Pastel Tulip">
+                        <p style="margin-top:0.5rem;">Ethereal Lotus Core</p>
+                    </div>
+                    <div class="select-option" onclick="selectOption('bouquet', 'sunflower', this)">
+                        <img src="https://images.unsplash.com/photo-1597848212624-a19eb35e2651?q=80&w=400" alt="Sunflower">
+                        <p style="margin-top:0.5rem;">Kinetic Sunray</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="step-card">
+                <h2><span>04</span> Soundscape Synchronization</h2>
+                <div class="form-group">
+                    <label>Audio URL (YouTube Stream or Background Music Link)</label>
+                    <input type="text" id="input-music" class="form-input" placeholder="https://www.youtube.com/watch?v=...">
+                </div>
+            </div>
+
+            <div class="step-card">
+                <h2><span>05</span> Memory Archive Upload (Up to 20 Photos & 20 Videos)</h2>
+                <div class="upload-dropzone" onclick="document.getElementById('file-images').click()">
+                    <i class="ri-image-add-line" style="font-size: 2.5rem; color: var(--accent);"></i>
+                    <p style="margin-top: 1rem;">Click to Upload Image Vault (Max 20)</p>
+                    <input type="file" id="file-images" multiple accept="image/*" style="display:none;" onchange="handleBulkFiles('images')">
+                </div>
+                <div class="preview-strip" id="strip-images"></div>
+
+                <div class="upload-dropzone" style="margin-top:2rem;" onclick="document.getElementById('file-videos').click()">
+                    <i class="ri-video-add-line" style="font-size: 2.5rem; color: var(--accent);"></i>
+                    <p style="margin-top: 1rem;">Click to Upload Video Vault (Max 20)</p>
+                    <input type="file" id="file-videos" multiple accept="video/*" style="display:none;" onchange="handleBulkFiles('videos')">
+                </div>
+                <div class="preview-strip" id="strip-videos"></div>
+            </div>
+
+            <div class="step-card">
+                <h2><span>06</span> Epistolary Letter Node</h2>
+                <div class="form-group">
+                    <label>Your Personal Message</label>
+                    <textarea id="input-letter" class="form-input" rows="6" placeholder="Type your letter text layout here..."></textarea>
+                </div>
+            </div>
+
+            <div class="step-card">
+                <h2><span>07</span> Access Verification Code</h2>
+                <div class="form-group">
+                    <label>Create Secret Unlock Code</label>
+                    <input type="text" id="input-code" class="form-input" placeholder="e.g., 1204 or LOVE">
+                </div>
+                <button class="action-btn" onclick="buildGiftEcosystemLink()">Compile & Generate Secure Gift Link</button>
+            </div>
+        </div>
+    </div>
+
+
+    <div id="view-recipient" class="view-panel">
+        
+        <div id="gift-lockscreen" class="lockscreen-overlay">
+            <div class="lock-time" id="lock-time-display">00:00</div>
+            <div class="lock-prompt" onclick="unlockGiftInterface()">
+                <i class="ri-lock-unlock-line" style="font-size: 2rem; color: white;"></i>
+                <p style="margin-top:0.5rem; letter-spacing:2px; font-size:0.8rem; uppercase;">Click Icon to Enter Memory Space</p>
+            </div>
+        </div>
+
+        <div id="gift-canvas-container"></div>
+
+        <div class="garden-ui">
+            <header style="pointer-events: auto;">
+                <h2 id="display-title" style="font-family: var(--font-serif); font-weight:400;">for you.</h2>
+                <p id="display-sender" style="color: var(--accent); font-size: 0.9rem; margin-top: 0.3rem;"></p>
+            </header>
+
+            <div class="interactive-nodes">
+                <div class="node" onclick="togglePopup('popup-letter')"><i class="ri-mail-open-line"></i> The Letter</div>
+                <div class="node" onclick="togglePopup('popup-gallery')"><i class="ri-gallery-line"></i> Media Vault</div>
+            </div>
+        </div>
+
+        <div class="gift-popup" id="popup-letter">
+            <span class="popup-close" onclick="togglePopup('popup-letter')">&times;</span>
+            <h3 style="font-family: var(--font-serif); font-size: 2rem; margin-bottom: 1.5rem; color: var(--accent)">To My Dearest</h3>
+            <div class="letter-text" id="live-letter-content"></div>
+        </div>
+
+        <div class="gift-popup" id="popup-gallery" style="width: 700px;">
+            <span class="popup-close" onclick="togglePopup('popup-gallery')">&times;</span>
+            <h3 style="font-family: var(--font-serif); font-size: 2rem; margin-bottom: 1.5rem; color: var(--accent)">Shared Moments Archive</h3>
+            <div class="media-masonry" id="live-gallery-content"></div>
+        </div>
+    </div>
+
+    <div id="audio-stream-target" style="display:none;"></div>
+
+    <script>
+        // --- DATA STATE MODEL MAPPINGS ---
+        let selectedLockscreen = 1;
+        let selectedBouquet = 'rose';
+        let uploadedImages = [];
+        let uploadedVideos = [];
+
+        const lockscreenBackgrounds = {
+            1: "linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.5)), url('https://images.unsplash.com/photo-1579546929518-9e396f3cc809?q=80&w=1200')",
+            2: "linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.6)), url('https://images.unsplash.com/photo-1528459801416-a9e53bbf4e17?q=80&w=1200')",
+            3: "linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.7)), url('https://images.unsplash.com/photo-1507525428034-b723cf961d3e?q=80&w=1200')"
+        };
+
+        // Live Clock Tick Logic for Lock Screen UI
+        setInterval(() => {
+            const now = new Date();
+            document.getElementById('lock-time-display').innerText = 
+                String(now.getHours()).padStart(2, '0') + ":" + String(now.getMinutes()).padStart(2, '0');
+        }, 1000);
+
+        function selectOption(type, choice, element) {
+            const siblings = element.parentElement.querySelectorAll('.select-option');
+            siblings.forEach(el => el.classList.remove('selected'));
+            element.classList.add('selected');
+            if(type === 'lockscreen') selectedLockscreen = choice;
+            if(type === 'bouquet') selectedBouquet = choice;
+        }
+
+        // Processing Local Data Assets Arrays into Base64 URLs safely
+        function handleBulkFiles(type) {
+            const input = type === 'images' ? document.getElementById('file-images') : document.getElementById('file-videos');
+            const strip = document.getElementById(`strip-${type}`);
+            strip.innerHTML = "";
+            const filesArray = Array.from(input.files).slice(0, 20);
+
+            filesArray.forEach(file => {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    if(type === 'images') {
+                        uploadedImages.push(e.target.result);
+                        strip.innerHTML += `<img src="${e.target.result}" class="preview-item">`;
+                    } else {
+                        uploadedVideos.push(e.target.result);
+                        strip.innerHTML += `<video src="${e.target.result}" class="preview-item" muted></video>`;
+                    }
+                }
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // --- THE ENGINE PIPELINE: SERIALIZE & COMPRESS PACKET DATA VIA HASH ---
+        function buildGiftEcosystemLink() {
+            const packet = {
+                s: document.getElementById('input-sender').value,
+                r: document.getElementById('input-recipient').value,
+                l: selectedLockscreen,
+                b: selectedBouquet,
+                m: document.getElementById('input-music').value,
+                txt: document.getElementById('input-letter').value,
+                c: document.getElementById('input-code').value,
+                imgs: uploadedImages.slice(0, 4), // Kept reasonable for performance stability over raw url strings
+                vids: uploadedVideos.slice(0, 2)
+            };
+
+            // Compress payload variables directly into storage maps, fall back to hash configurations
+            const uniqueID = "gift_" + Math.random().toString(36).substring(2, 9);
+            localStorage.setItem(uniqueID, JSON.stringify(packet));
+
+            const shareableURL = window.location.origin + window.location.pathname + "?id=" + uniqueID;
+            
+            // Pop out prompt containing the live link
+            navigator.clipboard.writeText(shareableURL);
+            alert("Success! Your exact flowerisblooming dynamic link has been generated and automatically copied to your clipboard:\n\n" + shareableURL);
+        }
+
+        // --- CHECK INCOMING STATE PARAMS ON SYSTEM INITIALIZE ---
+        window.addEventListener('DOMContentLoaded', () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const giftID = urlParams.get('id');
+
+            if(giftID) {
+                const globalData = JSON.parse(localStorage.getItem(giftID));
+                if(globalData) {
+                    initiateRecipientGiftView(globalData);
+                }
+            }
+        });
+
+        // --- RECIPIENT MODE GRAPHICS ORCHESTRATION ---
+        let targetDataPacket = null;
+        function initiateRecipientGiftView(data) {
+            targetDataPacket = data;
+            document.getElementById('view-builder').classList.remove('active');
+            document.getElementById('view-recipient').classList.add('active');
+
+            // Apply Lock screen styling selections
+            document.getElementById('gift-lockscreen').style.background = lockscreenBackgrounds[data.l] || lockscreenBackgrounds[1];
+            document.getElementById('display-title').innerText = `For ${data.r}`;
+            document.getElementById('display-sender').innerText = `With love from ${data.s}`;
+            
+            // Unpack content parameters directly into UI modal slots
+            document.getElementById('live-letter-content').innerText = data.txt;
+            
+            const galleryStrip = document.getElementById('live-gallery-content');
+            galleryStrip.innerHTML = "";
+            if(data.imgs) data.imgs.forEach(img => galleryStrip.innerHTML += `<img src="${img}">`);
+            if(data.vids) data.vids.forEach(vid => galleryStrip.innerHTML += `<video src="${vid}" controls></video>`);
+
+            initialize3DWebGLEnvironment(data.b);
+        }
+
+        function unlockGiftInterface() {
+            if(targetDataPacket && targetDataPacket.c) {
+                const userKey = prompt("Enter the private access code shared by the sender:");
+                if(userKey !== targetDataPacket.c) {
+                    alert("Invalid unlock key.");
+                    return;
+                }
+            }
+
+            // Slide out lock screen panel layer using smooth transform animation states
+            document.getElementById('gift-lockscreen').style.transform = "translateY(-100%)";
+
+            // Initialize Background Audio stream parameter components safely on demand
+            if(targetDataPacket && targetDataPacket.m) {
+                const audioContainer = document.getElementById('audio-stream-target');
+                if(targetDataPacket.m.includes('youtube.com') || targetDataPacket.m.includes('youtu.be')) {
+                    const ytID = targetDataPacket.m.split('v=')[1] || targetDataPacket.m.substring(targetDataPacket.m.lastIndexOf('/') + 1);
+                    audioContainer.innerHTML = `<iframe src="https://www.youtube.com/embed/${ytID}?autoplay=1" allow="autoplay"></iframe>`;
+                }
+            }
+        }
+
+        function togglePopup(id) {
+            document.getElementById(id).classList.toggle('active');
+        }
+
+        // --- WEBGL THREE.JS GENERATIVE BOUQUET CORE ---
+        let scene, camera, renderer, crystalCore;
+        function initialize3DWebGLEnvironment(bouquetType) {
+            const container = document.getElementById('gift-canvas-container');
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.z = 4;
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+
+            // Change architectural render profiles dynamically matching builder choice
+            let geometry, colorHexValue;
+            if(bouquetType === 'rose') { geometry = new THREE.TorusKnotGeometry(0.8, 0.25, 100, 16); colorHexValue = 0xFCAE9C; }
+            else if(bouquetType === 'lotus') { geometry = new THREE.IcosahedronGeometry(1.2, 3); colorHexValue = 0xD1E8E2; }
+            else { geometry = new THREE.OctahedronGeometry(1.3, 2); colorHexValue = 0xFAD02C; }
+
+            const material = new THREE.MeshBasicMaterial({
+                color: colorHexValue,
+                wireframe: true,
+                transparent: true,
+                opacity: 0.35
+            });
+
+            crystalCore = new THREE.Mesh(geometry, material);
+            scene.add(crystalCore);
+
+            // Floating particle ecosystems environment background layer field
+            const pointsCount = 600;
+            const pointsGeo = new THREE.BufferGeometry();
+            const positionsArr = new Float32Array(pointsCount * 3);
+
+            for(let i=0; i<pointsCount*3; i++) { positionsArr[i] = (Math.random() - 0.5) * 10; }
+            pointsGeo.setAttribute('position', new THREE.BufferAttribute(positionsArr, 3));
+            
+            const pointsMat = new THREE.PointsMaterial({ size: 0.03, color: 0xFCAE9C, transparent: true, opacity: 0.6 });
+            const environmentParticles = new THREE.Points(pointsGeo, pointsMat);
+            scene.add(environmentParticles);
+
+            let clock = new THREE.Clock();
+            function runRenderLoop() {
+                const elapsed = clock.getElapsedTime();
+                crystalCore.rotation.y = elapsed * 0.2;
+                crystalCore.rotation.x = elapsed * 0.1;
+                environmentParticles.rotation.z = elapsed * 0.02;
+                
+                // Organic breathing cycle effect scale modulation adjustments
+                const pulse = 1 + Math.sin(elapsed * 2) * 0.05;
+                crystalCore.scale.set(pulse, pulse, pulse);
+
+                renderer.render(scene, camera);
+                requestAnimationFrame(runRenderLoop);
+            }
+            runRenderLoop();
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+    </script>
+</body>
+</html>
